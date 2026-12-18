@@ -140,6 +140,7 @@ export class CodexConversationParser {
       isRateLimited: false,
       createdAt,
       updatedAt,
+      lastActivityAt: updatedAt,
       filePath,
       workspacePath,
     };

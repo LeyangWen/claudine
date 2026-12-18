@@ -52,6 +52,12 @@
     ? new Date(conversation.forkedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
     : '';
   $: forkPill = lineage ?? (conversation.forkTitle ? 'fork' : '');
+
+  // Last activity, shown on expanded cards: the transcript's last record, which a
+  // move to Done does not change (updatedAt does). Older saved cards fall back.
+  $: lastActivity = new Date(conversation.lastActivityAt ?? conversation.updatedAt);
+  $: lastActivityLabel = formatLastActivity(lastActivity);
+  $: lastActivityTooltip = `Last activity ${lastActivity.toLocaleString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
   $: forkOrigin = forkParent
     ? `forked from ${describe(forkParent, $settings.enableSummarization)}${forkedDate ? ` on ${forkedDate}` : ''}`
     : conversation.forkTitle
@@ -99,6 +105,18 @@
   // Recalculate elapsed time on each shared tick (only when active)
   $: if (isActive && $activityTick >= 0) {
     elapsedSeconds = Math.floor((Date.now() - timerStartTime) / 1000);
+  }
+
+  /** "14:05" today, "Dec 14 14:05" this year, "Dec 14, 2025" before that. */
+  function formatLastActivity(date: Date): string {
+    if (isNaN(date.getTime())) return '';
+    const now = new Date();
+    const time = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    if (date.toDateString() === now.toDateString()) return time;
+    if (date.getFullYear() === now.getFullYear()) {
+      return `${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${time}`;
+    }
+    return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
   }
 
   function formatElapsed(seconds: number): string {
@@ -544,6 +562,9 @@
           {/each}
         </div>
       {/if}
+      {#if lastActivityLabel}
+        <span class="last-activity" title={lastActivityTooltip}>{lastActivityLabel}</span>
+      {/if}
       {#if conversation.agents.some(a => a.isActive)}
         <div class="agents-row">
           {#each conversation.agents.filter(a => a.isActive) as agent (agent.id)}
@@ -766,6 +787,12 @@
   .git-icon { width: 12px; height: 12px; opacity: 0.8; }
   .branch-name { font-family: 'SF Mono', Menlo, Monaco, 'Courier New', monospace; font-size: 9px; }
   .agents-row { display: flex; margin-left: auto; }
+  .last-activity {
+    margin-left: auto; flex-shrink: 0; white-space: nowrap;
+    font-size: 10px; color: var(--vscode-descriptionForeground, #8c8c8c);
+    font-variant-numeric: tabular-nums;
+  }
+  .last-activity + .agents-row { margin-left: 0; }
   .fork-pill {
     display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0;
     font-size: 10px; line-height: 14px; white-space: nowrap;

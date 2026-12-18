@@ -58,7 +58,10 @@ export interface Conversation {
   /** Id of the conversation this one was forked from, when it is on the board. */
   forkedFrom?: string;
   createdAt: Date;
+  /** Status clock: moves (to Done etc.) and the archive timer reset it. */
   updatedAt: Date;
+  /** Time of the transcript's last record. Never changed by a move. */
+  lastActivityAt?: Date;
   filePath?: string;
   workspacePath?: string;
 }

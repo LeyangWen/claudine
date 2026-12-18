@@ -46,7 +46,8 @@ export class StateManager {
           this._conversations.set(conv.id, {
             ...conv,
             createdAt: new Date(conv.createdAt),
-            updatedAt: new Date(conv.updatedAt)
+            updatedAt: new Date(conv.updatedAt),
+            lastActivityAt: conv.lastActivityAt ? new Date(conv.lastActivityAt) : undefined
           });
         }
       }

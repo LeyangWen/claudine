@@ -315,6 +315,11 @@ describe('ConversationParser', () => {
       expect(result!.updatedAt).toBeInstanceOf(Date);
       expect(result!.updatedAt.getTime()).toBeGreaterThanOrEqual(result!.createdAt.getTime());
     });
+
+    it('records the last transcript time as lastActivityAt', async () => {
+      const result = await parseContent(fixtures.completedConversation);
+      expect(result!.lastActivityAt?.getTime()).toBe(result!.updatedAt.getTime());
+    });
   });
 
   // ── BUG regression tests ──────────────────────────────────────────

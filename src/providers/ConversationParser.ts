@@ -560,6 +560,7 @@ export class ConversationParser {
       forkedAt: fork.forkedAt,
       createdAt,
       updatedAt,
+      lastActivityAt: updatedAt,
       filePath,
       workspacePath: await this.extractWorkspacePath(filePath)
     };

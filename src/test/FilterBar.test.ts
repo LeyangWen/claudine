@@ -47,10 +47,22 @@ describe('Filter bar', () => {
     expect(matchesConversationFilter(conversation('claude', 'bug'), codexBugs)).toBe(false);
   });
 
+  it('hides Codex cards unless the Codex chip is on', () => {
+    expect(matchesConversationFilter(conversation('codex'), new Set())).toBe(false);
+    expect(matchesConversationFilter(conversation('claude'), new Set())).toBe(true);
+    // A category or star chip alone keeps Codex hidden
+    expect(matchesConversationFilter(conversation('codex', 'bug'), new Set(['bug']))).toBe(false);
+    expect(matchesConversationFilter(conversation('claude', 'bug'), new Set(['bug']))).toBe(true);
+    expect(matchesConversationFilter({ ...conversation('codex'), star: 'starred' }, new Set(['starred']))).toBe(false);
+    // The Claude chip alone still means Claude only
+    expect(matchesConversationFilter(conversation('codex'), new Set(['claude']))).toBe(false);
+  });
+
   it('treats older cards without a provider as Claude', () => {
     const legacy = { ...conversation('claude') };
     delete legacy.provider;
     expect(matchesConversationFilter(legacy, new Set(['claude']))).toBe(true);
     expect(matchesConversationFilter(legacy, new Set(['codex']))).toBe(false);
+    expect(matchesConversationFilter(legacy, new Set())).toBe(true);
   });
 });

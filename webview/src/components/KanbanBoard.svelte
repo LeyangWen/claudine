@@ -217,7 +217,7 @@
       />
     {/if}
     <div class="column-wrapper" class:narrow={narrowColumns[column.id]} class:custom-width={sharedWidth && !narrowColumns[column.id]} data-column-id={column.id} style:width={!narrowColumns[column.id] ? sharedWidth : undefined} style:flex={sharedWidth && !narrowColumns[column.id] ? '0 0 auto' : undefined}>
-      <KanbanColumn title={column.title} color={column.color} count={boardItems[column.id].filter(c => !c.isDraft).length} activeCount={boardItems[column.id].filter(c => c.agents.some(a => a.isActive)).length} narrow={narrowColumns[column.id] || false} onToggleNarrow={column.id === 'done' ? () => toggleColumnNarrow(column.id) : null}>
+      <KanbanColumn title={column.title} color={column.color} count={boardItems[column.id].filter(c => !c.isDraft && matchesConversationFilter(c, $activeCategories)).length} activeCount={boardItems[column.id].filter(c => c.agents.some(a => a.isActive)).length} narrow={narrowColumns[column.id] || false} onToggleNarrow={column.id === 'done' ? () => toggleColumnNarrow(column.id) : null}>
         {#if column.id === 'todo'}
           <div class="quick-idea">
             <input
@@ -252,7 +252,7 @@
           <div class="cancelled-section">
             <div class="cancelled-header">
               <span class="cancelled-icon">⊘</span> <span class="cancelled-label">Cancelled</span>
-              <span class="count">{boardItems['cancelled'].length}</span>
+              <span class="count">{boardItems['cancelled'].filter(c => matchesConversationFilter(c, $activeCategories)).length}</span>
             </div>
             <div
               class="drop-zone cancelled"
@@ -282,7 +282,7 @@
       />
     {/if}
     <div class="column-wrapper archive-column" class:custom-width={!!sharedWidth} data-column-id="archived" style:width={sharedWidth} style:flex={sharedWidth ? '0 0 auto' : undefined}>
-      <KanbanColumn title={$archiveColumn.title} color={$archiveColumn.color} count={boardItems['archived'].length} activeCount={0}>
+      <KanbanColumn title={$archiveColumn.title} color={$archiveColumn.color} count={boardItems['archived'].filter(c => matchesConversationFilter(c, $activeCategories)).length} activeCount={0}>
         <div
           class="drop-zone"
           class:empty-zone={boardItems['archived'].length === 0}

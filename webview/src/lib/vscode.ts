@@ -189,6 +189,8 @@ export interface Conversation {
   originalDescription?: string;
   createdAt: Date | string;
   updatedAt: Date | string;
+  /** Time of the transcript's last record; moves don't change it. */
+  lastActivityAt?: Date | string;
   workspacePath?: string;
 }
 

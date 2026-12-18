@@ -126,6 +126,15 @@ describe('StateManager', () => {
       expect(stateManager.getConversations()).toHaveLength(0);
     });
 
+    it('keeps lastActivityAt when a card is moved to Done', () => {
+      const last = new Date('2025-01-01T10:00:00Z');
+      stateManager.setConversations([makeConversation({ updatedAt: last, lastActivityAt: last })]);
+      stateManager.moveConversation('conv-1', 'done');
+      const moved = stateManager.getConversation('conv-1')!;
+      expect(moved.updatedAt.getTime()).toBeGreaterThan(last.getTime());
+      expect(moved.lastActivityAt!.getTime()).toBe(last.getTime());
+    });
+
     it('sorts conversations by updatedAt descending', () => {
       const older = makeConversation({ id: 'old', updatedAt: new Date('2025-01-01') });
       const newer = makeConversation({ id: 'new', updatedAt: new Date('2025-01-02') });

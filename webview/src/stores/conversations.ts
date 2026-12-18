@@ -425,16 +425,19 @@ export const archiveColumn = derived(t, ($t) => ({
 export const starMarks: StarMark[] = ['starred', 'paused', 'almost-done'];
 export const providerMarks: ConversationProvider[] = ['claude', 'codex'];
 
-/** Whether a card matches the provider/category/star selections in the filter bar. */
+/**
+ * Whether a card matches the provider/category/star selections in the filter bar.
+ * Codex cards are hidden unless the Codex chip is on: with no provider chip
+ * selected the board shows Claude cards only.
+ */
 export function matchesConversationFilter(conversation: Conversation, filters: Set<CategoryFilter>): boolean {
+  const provider = conversation.provider ?? 'claude';
+  const selectedProviders = providerMarks.filter(mark => filters.has(mark));
+  if (selectedProviders.length > 0 ? !filters.has(provider) : provider === 'codex') return false;
   if (filters.size === 0) return true;
 
   const selectedStars = starMarks.filter(mark => filters.has(mark));
   if (selectedStars.length > 0 && (!conversation.star || !filters.has(conversation.star))) return false;
-
-  const selectedProviders = providerMarks.filter(provider => filters.has(provider));
-  const provider = conversation.provider ?? 'claude';
-  if (selectedProviders.length > 0 && !filters.has(provider)) return false;
 
   const categories: Conversation['category'][] = ['bug', 'improvement', 'report', 'task'];
   const selectedCategories = categories.filter(category => filters.has(category));
