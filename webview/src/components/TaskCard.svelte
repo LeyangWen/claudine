@@ -17,6 +17,8 @@
   export let isFirst: boolean = false;
 
   $: categoryDetails = getCategoryDetails(conversation.category);
+  $: isCodex = conversation.provider === 'codex';
+  $: providerName = isCodex ? 'Codex' : 'Claude';
   $: needsInteraction = conversation.status === 'needs-input' && !conversation.isInterrupted;
 
   // When summarization is ON, show summarized text (tooltip = original).
@@ -249,9 +251,11 @@
     class="task-card narrow-card"
     class:has-error={conversation.hasError}
     class:almost-done={conversation.star === 'almost-done'}
+    class:provider-codex={conversation.provider === 'codex'}
+    class:provider-claude={conversation.provider !== 'codex'}
     class:focused
-    style="--category-color: {categoryDetails.color}"
-    title={[cleanTitle(displayTitle), forkTooltip].filter(Boolean).join('\n')}
+    style="--category-color: {categoryDetails.color}; --provider-color: {isCodex ? 'rgba(110, 231, 183, 0.48)' : 'rgba(251, 191, 137, 0.48)'}"
+    title={[providerName, cleanTitle(displayTitle), forkTooltip].filter(Boolean).join('\n')}
   >
     <div class="drag-handle narrow-drag" title="Drag to move">
       <svg viewBox="0 0 6 10" fill="currentColor"><circle cx="1.5" cy="1.5" r="1"/><circle cx="4.5" cy="1.5" r="1"/><circle cx="1.5" cy="5" r="1"/><circle cx="4.5" cy="5" r="1"/><circle cx="1.5" cy="8.5" r="1"/><circle cx="4.5" cy="8.5" r="1"/></svg>
@@ -296,8 +300,10 @@
     class="task-card compact"
     class:has-error={conversation.hasError}
     class:almost-done={conversation.star === 'almost-done'}
+    class:provider-codex={conversation.provider === 'codex'}
+    class:provider-claude={conversation.provider !== 'codex'}
     class:focused
-    style="--category-color: {categoryDetails.color}"
+    style="--category-color: {categoryDetails.color}; --provider-color: {isCodex ? 'rgba(110, 231, 183, 0.48)' : 'rgba(251, 191, 137, 0.48)'}"
   >
     <div class="drag-handle" title="Drag to move">
       <svg viewBox="0 0 6 10" fill="currentColor"><circle cx="1.5" cy="1.5" r="1"/><circle cx="4.5" cy="1.5" r="1"/><circle cx="1.5" cy="5" r="1"/><circle cx="4.5" cy="5" r="1"/><circle cx="1.5" cy="8.5" r="1"/><circle cx="4.5" cy="8.5" r="1"/></svg>
@@ -401,8 +407,10 @@
     class:almost-done={conversation.star === 'almost-done'}
     class:has-question={conversation.hasQuestion}
     class:needs-input={needsInteraction}
+    class:provider-codex={conversation.provider === 'codex'}
+    class:provider-claude={conversation.provider !== 'codex'}
     class:focused
-    style="--category-color: {categoryDetails.color}"
+    style="--category-color: {categoryDetails.color}; --provider-color: {isCodex ? 'rgba(110, 231, 183, 0.48)' : 'rgba(251, 191, 137, 0.48)'}"
   >
     {#if conversation.hasError}
       <div class="error-badge" title={conversation.errorMessage || 'Error occurred'}>!</div>
@@ -620,6 +628,16 @@
     transition: all 0.15s ease;
     user-select: text;
     border-left: 3px solid var(--category-color);
+  }
+  .task-card.provider-codex::after,
+  .task-card.provider-claude::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--provider-color);
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 1;
   }
   .task-card:hover { border-color: var(--vscode-focusBorder, #007acc); box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
   /* Almost done: a red ring and glow so the card stands out across the board.

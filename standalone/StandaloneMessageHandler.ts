@@ -2,6 +2,7 @@ import { execFile } from 'child_process';
 import { IPlatformAdapter } from '../src/platform/IPlatformAdapter';
 import { StateManager } from '../src/services/StateManager';
 import { ClaudeCodeWatcher } from '../src/providers/ClaudeCodeWatcher';
+import { resolveCodexExecutable } from '../src/services/CodexCli';
 import {
   ExtensionToWebviewMessage,
   WebviewToExtensionMessage,
@@ -321,13 +322,19 @@ export class StandaloneMessageHandler {
 
     const cwd = conversation.workspacePath || process.env.HOME || '/';
     const sessionId = conversation.id;
+    const isCodex = conversation.provider === 'codex';
+    const resolvedCodexExecutable = resolveCodexExecutable();
+    const codexExecutable = this.shellQuote(resolvedCodexExecutable);
+    const resumeCommand = isCodex
+      ? `${codexExecutable} resume ${this.shellQuote(sessionId)}`
+      : `claude --resume ${this.shellQuote(sessionId)}`;
 
     if (target === 'terminal') {
       const platform = process.platform;
 
       if (platform === 'darwin') {
         // macOS: open Terminal.app via osascript and resume the Claude Code conversation
-        const script = `tell application "Terminal" to do script "cd '${cwd}' && claude --resume '${sessionId}'"`;
+        const script = `tell application "Terminal" to do script "cd ${this.shellQuote(cwd)} && ${resumeCommand}"`;
         execFile('osascript', ['-e', script], (err) => {
           if (err) {
             console.error('Claudine: Failed to open terminal', err);
@@ -335,7 +342,7 @@ export class StandaloneMessageHandler {
           }
         });
       } else if (platform === 'linux') {
-        const shellCmd = `cd '${cwd}' && claude --resume '${sessionId}'; exec bash`;
+        const shellCmd = `cd ${this.shellQuote(cwd)} && ${resumeCommand}; exec bash`;
         const terminals: Array<{ cmd: string; args: string[] }> = [
           { cmd: 'gnome-terminal', args: ['--', 'bash', '-c', shellCmd] },
           { cmd: 'konsole', args: ['-e', 'bash', '-c', shellCmd] },
@@ -343,7 +350,9 @@ export class StandaloneMessageHandler {
         ];
         this.tryExecFiles(terminals);
       } else if (platform === 'win32') {
-        execFile('cmd', ['/c', 'start', 'cmd', '/k', `cd /d "${cwd}" && claude --resume "${sessionId}"`], (err) => {
+        const windowsCodex = `"${resolvedCodexExecutable.replace(/"/g, '""')}"`;
+        const windowsResume = isCodex ? `${windowsCodex} resume "${sessionId}"` : `claude --resume "${sessionId}"`;
+        execFile('cmd', ['/c', 'start', 'cmd', '/k', `cd /d "${cwd}" && ${windowsResume}`], (err) => {
           if (err) {
             console.error('Claudine: Failed to open terminal', err);
             this._send({ type: 'error', message: `Failed to open terminal: ${err.message}` });
@@ -359,6 +368,10 @@ export class StandaloneMessageHandler {
         }
       });
     }
+  }
+
+  private shellQuote(value: string): string {
+    return `'${value.replace(/'/g, `'"'"'`)}'`;
   }
 
   /** Try a list of terminal emulators in order, stopping at the first success. */

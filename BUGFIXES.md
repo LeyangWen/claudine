@@ -1,5 +1,26 @@
 # Bugfixes
 
+## BUG11 — Empty Codex bootstrap sessions appear as AGENTS.md cards
+
+- **Reported:** 2026-10-21
+- **Symptom:** The board shows empty Codex cards titled `# AGENTS.md instructions for /Users/...`.
+- **Root cause:** Codex records injected plugin, AGENTS.md, and environment context as user message blocks. When a session has no actual prompt, the parser treated that bootstrap metadata as the conversation title.
+- [ ] Fix pending
+
+## BUG10 — Codex cards open in a terminal instead of a Codex tab
+
+- **Reported:** 2026-10-21
+- **Symptom:** Clicking a Codex card opens `codex resume` in a terminal instead of opening the session in a new Codex editor tab like Claude sessions do.
+- **Root cause:** Claudine resumed Codex sessions through the CLI without using the installed Codex extension's conversation editor resource.
+- [✔️] Fixed — Codex cards now open their exact session in a new native Codex conversation editor tab
+
+## BUG9 — Codex cards open a missing `codex` command
+
+- **Reported:** 2026-10-21
+- **Symptom:** Opening a Codex card launches `codex resume <session-id>`, but the terminal prints `zsh: command not found: codex`.
+- **Root cause:** Claudine relied on the terminal's PATH even when Codex is bundled inside the installed OpenAI Cursor extension and is only added to the extension host's PATH.
+- [✔️] Fixed — Claudine resolves the absolute Codex executable from the OpenAI Cursor/VS Code extension (or PATH) before opening the terminal
+
 ## BUG1 — Ghost "Untitled Conversation" tasks
 - **Reported:** 2026-02-08
 - **Symptom:** Random "Untitled Conversation" cards appear on the board that seem to be fragments or steps from other conversations.

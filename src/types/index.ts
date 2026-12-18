@@ -1,4 +1,5 @@
 export type ConversationCategory = 'bug' | 'improvement' | 'report' | 'task';
+export type ConversationProvider = 'claude' | 'codex';
 
 /** A card's star. The star button cycles none -> starred -> paused -> almost-done -> none. */
 export type StarMark = 'starred' | 'paused' | 'almost-done';
@@ -21,6 +22,8 @@ export interface SidechainStep {
 
 export interface Conversation {
   id: string;
+  /** Agent product that owns this session. Older saved entries default to Claude. */
+  provider?: ConversationProvider;
   title: string;
   description: string;
   category: ConversationCategory;

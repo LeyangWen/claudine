@@ -10,7 +10,7 @@
     conversationsByStatus, columns, archiveColumn, updateConversationStatus,
     searchMatchIds, searchMode, searchQuery, compactView, collapsedCardIds, focusedConversationId,
     firstConversationId, drafts, addDraft, removeDraft, updateDraft,
-    activeCategories, starMarks, zoomLevel, columnWidth, setColumnWidth, resetColumnWidth
+    activeCategories, matchesConversationFilter, zoomLevel, columnWidth, setColumnWidth, resetColumnWidth
   } from '../stores/conversations';
   import { vscode, type Conversation, type ConversationStatus } from '../lib/vscode';
 
@@ -112,14 +112,7 @@
   }
 
   function isVisible(id: string, matchIds: Set<string> | null, mode: string, conversation: Conversation, catFilter: Set<string>): boolean {
-    // Category filter: if active, hide non-matching categories. The star
-    // chips (Starred, Paused, Almost done) match any selected mark and are
-    // ANDed with the categories: Starred + Bug shows only starred bugs.
-    if (catFilter.size > 0) {
-      const starChips = starMarks.filter(m => catFilter.has(m)).length;
-      if (starChips > 0 && !(conversation.star && catFilter.has(conversation.star))) return false;
-      if (catFilter.size > starChips && !catFilter.has(conversation.category)) return false;
-    }
+    if (!matchesConversationFilter(conversation, catFilter)) return false;
     if (!matchIds) return true;
     if (mode === 'hide') return matchIds.has(id);
     return true;

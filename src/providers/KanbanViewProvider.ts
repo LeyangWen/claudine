@@ -3,6 +3,7 @@ import * as crypto from 'crypto';
 import { StateManager } from '../services/StateManager';
 import { ClaudeCodeWatcher } from './ClaudeCodeWatcher';
 import { TabManager } from './TabManager';
+import { resolveCodexExecutable } from '../services/CodexCli';
 import {
   Conversation,
   ExtensionToWebviewMessage,
@@ -254,6 +255,11 @@ export class KanbanViewProvider implements vscode.WebviewViewProvider {
       return;
     }
 
+    if (conversation.provider === 'codex') {
+      await this.openCodexEditor(conversation.id);
+      return;
+    }
+
     clearTimeout(this._focusEditorTimer);
     this.sendMessage({ type: 'focusedConversation', conversationId });
     this._tabManager.suppressFocus(FOCUS_SUPPRESS_DURATION_MS);
@@ -297,6 +303,11 @@ export class KanbanViewProvider implements vscode.WebviewViewProvider {
       return;
     }
 
+    if (conversation.provider === 'codex') {
+      this.openCodexTerminal(conversation.id, conversation.workspacePath, prompt);
+      return;
+    }
+
     this.sendMessage({ type: 'focusedConversation', conversationId });
     this._tabManager.suppressFocus(FOCUS_SUPPRESS_DURATION_MS);
 
@@ -327,6 +338,41 @@ export class KanbanViewProvider implements vscode.WebviewViewProvider {
     }
   }
 
+  private async openCodexEditor(conversationId: string) {
+    try {
+      const resource = vscode.Uri.file(`/local/${conversationId}`).with({
+        scheme: 'openai-codex',
+        authority: 'route',
+      });
+      await vscode.commands.executeCommand(
+        'vscode.openWith',
+        resource,
+        'chatgpt.conversationEditor',
+        { preserveFocus: false, preview: false },
+      );
+    } catch {
+      vscode.window.showWarningMessage(
+        vscode.l10n.t('Could not open conversation in Codex. Is the Codex extension installed?')
+      );
+    }
+  }
+
+  private openCodexTerminal(conversationId: string, workspacePath?: string, prompt?: string) {
+    const openAiExtensionPath = vscode.extensions?.getExtension('openai.chatgpt')?.extensionPath;
+    const codexExecutable = resolveCodexExecutable({
+      extensionPaths: openAiExtensionPath ? [openAiExtensionPath] : [],
+    });
+    const shellArgs = ['resume', conversationId];
+    if (prompt) shellArgs.push(prompt);
+    const terminal = vscode.window.createTerminal({
+      name: 'Codex',
+      cwd: workspacePath,
+      shellPath: codexExecutable,
+      shellArgs,
+    });
+    terminal.show();
+  }
+
   private async interruptConversation(conversationId: string) {
     const conversation = this._stateManager.getConversation(conversationId);
     if (!conversation) return;
@@ -335,7 +381,8 @@ export class KanbanViewProvider implements vscode.WebviewViewProvider {
     let sentToTerminal = false;
     for (const terminal of vscode.window.terminals) {
       const name = terminal.name;
-      if (/claude/i.test(name) && !/claudine/i.test(name)) {
+      const providerPattern = conversation.provider === 'codex' ? /codex/i : /claude/i;
+      if (providerPattern.test(name) && !/claudine/i.test(name)) {
         terminal.sendText('\x03', false);
         sentToTerminal = true;
       }

@@ -3,6 +3,7 @@ import * as os from 'os';
 import * as fs from 'fs';
 import { IPlatformAdapter, Disposable } from '../platform/IPlatformAdapter';
 import { ConversationParser } from './ConversationParser';
+import { CodexConversationParser } from './CodexConversationParser';
 import { StateManager } from '../services/StateManager';
 import { SummaryService } from '../services/SummaryService';
 import { ImageGenerator } from '../services/ImageGenerator';
@@ -23,11 +24,13 @@ const EXCLUDED_PATH_PATTERNS = [
 const MAX_PROJECT_DIR_NAME_LENGTH = 200;
 
 export class ClaudeCodeWatcher {
-  private _watcherDisposable: Disposable | undefined;
+  private _watcherDisposables: Disposable[] = [];
   private _parser: ConversationParser;
+  private _codexParser: CodexConversationParser;
   private _summaryService: SummaryService;
   private _imageGenerator: ImageGenerator | undefined;
   private _claudePath: string;
+  private _codexPath: string;
   private _excludedWorkspacePath: string | undefined;
   private _iconPending = new Set<string>();
   /** BUG6: parsed in-review updates held back for REVIEW_SETTLE_MS, by file. */
@@ -44,10 +47,12 @@ export class ClaudeCodeWatcher {
     imageGenerator?: ImageGenerator
   ) {
     this._parser = new ConversationParser();
+    this._codexParser = new CodexConversationParser();
     this._summaryService = new SummaryService();
     this._imageGenerator = imageGenerator;
     this._summaryService.init(_platform);
     this._claudePath = this.getClaudePath();
+    this._codexPath = process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
 
     // When running in Extension Development Host, exclude the extension's own
     // workspace so that development conversations don't appear in the EDH board.
@@ -66,7 +71,7 @@ export class ClaudeCodeWatcher {
 
   /** Whether the file system watcher is active. */
   public get isWatching(): boolean {
-    return this._watcherDisposable !== undefined;
+    return this._watcherDisposables.length > 0;
   }
 
   /** Number of files held in the incremental parse cache. */
@@ -91,23 +96,33 @@ export class ClaudeCodeWatcher {
     const projectsPath = path.join(this._claudePath, 'projects');
 
     try {
-      this._watcherDisposable = this._platform.watchFiles(projectsPath, '**/*.jsonl', {
+      this._watcherDisposables.push(this._platform.watchFiles(projectsPath, '**/*.jsonl', {
         onCreate: (filePath) => this.onFileChanged(filePath),
         onChange: (filePath) => this.onFileChanged(filePath),
         onDelete: (filePath) => this.onFileDeleted(filePath)
-      });
+      }));
 
       console.log(`Claudine: Watching ${projectsPath} for changes`);
     } catch (error) {
       console.error('Claudine: Error setting up file watcher', error);
     }
+
+    const codexSessionsPath = path.join(this._codexPath, 'sessions');
+    try {
+      this._watcherDisposables.push(this._platform.watchFiles(codexSessionsPath, '**/*.jsonl', {
+        onCreate: (filePath) => this.onCodexFileChanged(filePath),
+        onChange: (filePath) => this.onCodexFileChanged(filePath),
+        onDelete: (filePath) => this.onCodexFileDeleted(filePath),
+      }));
+      console.log(`Claudine: Watching ${codexSessionsPath} for Codex changes`);
+    } catch (error) {
+      console.error('Claudine: Error setting up Codex file watcher', error);
+    }
   }
 
   public stopWatching() {
-    if (this._watcherDisposable) {
-      this._watcherDisposable.dispose();
-      this._watcherDisposable = undefined;
-    }
+    for (const watcher of this._watcherDisposables) watcher.dispose();
+    this._watcherDisposables = [];
     for (const pending of this._pendingReview.values()) clearTimeout(pending.timer);
     this._pendingReview.clear();
   }
@@ -159,6 +174,30 @@ export class ClaudeCodeWatcher {
     } catch (error) {
       console.error(`Claudine: Error parsing file ${filePath}`, error);
     }
+  }
+
+  private async onCodexFileChanged(filePath: string) {
+    try {
+      const conversation = await this._codexParser.parseFile(filePath);
+      if (!conversation || !this.isConversationInCurrentWorkspace(conversation)) return;
+      this.applyConversation(conversation);
+    } catch (error) {
+      console.error(`Claudine: Error parsing Codex file ${filePath}`, error);
+    }
+  }
+
+  private onCodexFileDeleted(filePath: string) {
+    const conversation = this._stateManager.getConversations().find(item => item.filePath === filePath);
+    if (conversation) this._stateManager.removeConversation(conversation.id);
+  }
+
+  private isConversationInCurrentWorkspace(conversation: Conversation): boolean {
+    const workspaceFolders = this._platform.getWorkspaceFolders();
+    if (!workspaceFolders || workspaceFolders.length === 0) return true;
+    if (!conversation.workspacePath) return false;
+    const conversationPath = path.resolve(conversation.workspacePath);
+    if (this._excludedWorkspacePath && path.resolve(this._excludedWorkspacePath) === conversationPath) return false;
+    return workspaceFolders.some(folder => path.resolve(folder) === conversationPath);
   }
 
   /**
@@ -312,6 +351,9 @@ export class ClaudeCodeWatcher {
       }
     }
 
+    const codexConversations = await this.scanCodexForConversations();
+    conversations.push(...codexConversations);
+
     // Apply cached summaries (instant, no API calls)
     for (const conv of conversations) {
       this._summaryService.applyCached(conv);
@@ -323,6 +365,44 @@ export class ClaudeCodeWatcher {
     await this.mergeSavedState(conversations);
 
     return conversations;
+  }
+
+  private async scanCodexForConversations(): Promise<Conversation[]> {
+    const sessionsPath = path.join(this._codexPath, 'sessions');
+    if (!fs.existsSync(sessionsPath)) return [];
+
+    const conversations: Conversation[] = [];
+    for (const filePath of this.collectJsonlFiles(sessionsPath)) {
+      try {
+        const conversation = await this._codexParser.parseFile(filePath);
+        if (conversation && this.isConversationInCurrentWorkspace(conversation)) {
+          conversations.push(conversation);
+        }
+      } catch (error) {
+        console.error(`Claudine: Error parsing Codex session ${filePath}`, error);
+      }
+    }
+    return conversations;
+  }
+
+  private collectJsonlFiles(rootPath: string): string[] {
+    const files: string[] = [];
+    const pending = [rootPath];
+    while (pending.length > 0) {
+      const current = pending.pop()!;
+      let entries: fs.Dirent[];
+      try {
+        entries = fs.readdirSync(current, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const entry of entries) {
+        const entryPath = path.join(current, entry.name);
+        if (entry.isDirectory()) pending.push(entryPath);
+        else if (entry.isFile() && entry.name.endsWith('.jsonl')) files.push(entryPath);
+      }
+    }
+    return files;
   }
 
   private getProjectDirsToScan(projectsPath: string): string[] {
@@ -532,6 +612,19 @@ export class ClaudeCodeWatcher {
       onProjectScanned(project.decodedPath || project.name, projectConvs);
     }
 
+    const codexConversations = await this.scanCodexForConversations();
+    const codexByWorkspace = new Map<string, Conversation[]>();
+    for (const conversation of codexConversations) {
+      const workspace = conversation.workspacePath || 'Codex';
+      const group = codexByWorkspace.get(workspace) || [];
+      group.push(conversation);
+      codexByWorkspace.set(workspace, group);
+    }
+    for (const [workspace, conversations] of codexByWorkspace) {
+      allConversations.push(...conversations);
+      onProjectScanned(workspace, conversations);
+    }
+
     // Merge with saved board state
     await this.mergeSavedState(allConversations);
 
@@ -569,6 +662,19 @@ export class ClaudeCodeWatcher {
         }
       } catch {
         // skip unreadable dirs
+      }
+    }
+
+    for (const filePath of this.collectJsonlFiles(path.join(this._codexPath, 'sessions'))) {
+      try {
+        const content = fs.readFileSync(filePath, 'utf-8');
+        if (!content.toLowerCase().includes(q)) continue;
+        const metadataLine = content.split('\n').find(line => line.includes('"session_meta"'));
+        const metadata = metadataLine ? JSON.parse(metadataLine) : undefined;
+        const id = metadata?.payload?.id || metadata?.payload?.session_id;
+        if (typeof id === 'string') matchingIds.push(id);
+      } catch {
+        // skip unreadable or malformed Codex sessions
       }
     }
 

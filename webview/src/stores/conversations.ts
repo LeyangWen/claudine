@@ -1,6 +1,6 @@
 import { writable, derived, get } from 'svelte/store';
 import { vscode } from '../lib/vscode';
-import type { Conversation, ConversationStatus, CategoryFilter, StarMark, ClaudineSettings, ProjectGroup, IndexingPhase, ProjectManifestEntry } from '../lib/vscode';
+import type { Conversation, ConversationStatus, ConversationProvider, CategoryFilter, StarMark, ClaudineSettings, ProjectGroup, IndexingPhase, ProjectManifestEntry } from '../lib/vscode';
 import { t } from './locale';
 
 // Main conversations store
@@ -56,9 +56,8 @@ export const compactView = writable(true);
 export const filterBarOpen = writable(true);
 export const collapsedCardIds = writable<Set<string>>(new Set());
 
-// Category filter: empty set = show all, non-empty = show only selected
-// categories. The star marks ("starred", "paused", "almost-done") narrow
-// further: cards with any of the selected marks, of those categories.
+// Card filters: selections within a group are ORed; provider, category, and
+// star groups are ANDed. Empty groups do not constrain the result.
 export const activeCategories = writable<Set<CategoryFilter>>(new Set());
 
 export function toggleCategory(cat: CategoryFilter) {
@@ -424,6 +423,25 @@ export const archiveColumn = derived(t, ($t) => ({
 
 /** Star marks in the order the star button cycles through them. */
 export const starMarks: StarMark[] = ['starred', 'paused', 'almost-done'];
+export const providerMarks: ConversationProvider[] = ['claude', 'codex'];
+
+/** Whether a card matches the provider/category/star selections in the filter bar. */
+export function matchesConversationFilter(conversation: Conversation, filters: Set<CategoryFilter>): boolean {
+  if (filters.size === 0) return true;
+
+  const selectedStars = starMarks.filter(mark => filters.has(mark));
+  if (selectedStars.length > 0 && (!conversation.star || !filters.has(conversation.star))) return false;
+
+  const selectedProviders = providerMarks.filter(provider => filters.has(provider));
+  const provider = conversation.provider ?? 'claude';
+  if (selectedProviders.length > 0 && !filters.has(provider)) return false;
+
+  const categories: Conversation['category'][] = ['bug', 'improvement', 'report', 'task'];
+  const selectedCategories = categories.filter(category => filters.has(category));
+  if (selectedCategories.length > 0 && !filters.has(conversation.category)) return false;
+
+  return true;
+}
 
 /** The star button cycles none -> starred -> paused -> almost-done -> none. */
 export function nextStar(star: StarMark | undefined): StarMark | undefined {
@@ -441,6 +459,8 @@ export function getCategoryDetails(category: CategoryFilter): {
     'starred': { icon: '⭐', color: '#eab308', label: 'Starred' },
     'paused': { icon: '⏸️', color: '#06b6d4', label: 'Paused' },
     'almost-done': { icon: '🏁', color: '#ff2d2d', label: 'Almost done' },
+    'claude': { icon: '◈', color: '#d97757', label: 'Claude' },
+    'codex': { icon: '✦', color: '#10a37f', label: 'Codex' },
     'bug': { icon: '🐛', color: '#ef4444', label: 'Bug' },
     'improvement': { icon: '📈', color: '#f59e0b', label: 'Improvement' },
     'report': { icon: '📊', color: '#3b82f6', label: 'Report' },

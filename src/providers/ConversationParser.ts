@@ -538,6 +538,7 @@ export class ConversationParser {
 
     return {
       id,
+      provider: 'claude',
       title,
       description,
       category,

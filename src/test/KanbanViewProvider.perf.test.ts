@@ -230,6 +230,30 @@ describe('KanbanViewProvider — regression tests', () => {
     });
   });
 
+  // BUG10 — Codex cards should open the native Codex editor, not a terminal.
+  describe('BUG10 — open Codex conversation', () => {
+    it('opens the session in a new Codex conversation editor tab', async () => {
+      mockStateManager.getConversation.mockReturnValue(makeConversation({
+        id: '01a1606e-1ebb-7212-bb51-c9eb6ddb66a9',
+        provider: 'codex',
+      }));
+      const executeCommand = vi.spyOn(vscode.commands, 'executeCommand');
+
+      await provider.openConversation('01a1606e-1ebb-7212-bb51-c9eb6ddb66a9');
+
+      expect(executeCommand).toHaveBeenCalledWith(
+        'vscode.openWith',
+        expect.objectContaining({
+          scheme: 'openai-codex',
+          authority: 'route',
+          path: '/local/01a1606e-1ebb-7212-bb51-c9eb6ddb66a9',
+        }),
+        'chatgpt.conversationEditor',
+        expect.objectContaining({ preview: false }),
+      );
+    });
+  });
+
   // ---------- Archive timer runs ----------
 
   describe('archive timer', () => {

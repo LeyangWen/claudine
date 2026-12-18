@@ -10,7 +10,7 @@
     focusedConversationId, searchQuery, searchMode, compactView, filterBarOpen,
     extensionSearchMatchIds, loadDraftsFromExtension,
     expandAllCards, collapseAllCards,
-    activeCategories, toggleCategory, clearCategoryFilter, getCategoryDetails, starMarks,
+    activeCategories, toggleCategory, clearCategoryFilter, getCategoryDetails, starMarks, providerMarks,
     rateLimitInfo,
     indexingProgress, projectManifest,
     zoomLevel, zoomIn, zoomOut, zoomReset, restoreZoom, ZOOM_MIN, ZOOM_MAX,
@@ -26,7 +26,7 @@
   let aboutOpen = false;
   let showArchive = false;
 
-  const allCategories: CategoryFilter[] = [...starMarks, 'bug', 'improvement', 'report', 'task'];
+  const allCategories: CategoryFilter[] = [...providerMarks, ...starMarks, 'bug', 'improvement', 'report', 'task'];
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 
   // Debounce search queries → extension for JSONL full-text search

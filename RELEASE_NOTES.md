@@ -1,5 +1,14 @@
 # Release Notes
 
+## Release 1.2 (Wed, Oct 21 14:36)
+
+* **Codex sessions on the board** — Claudine now discovers and follows local Codex conversations alongside Claude Code
+* **Subtle provider colors** — Claude cards use a light orange outline and Codex cards use a light green 1 px outline without crowding the board
+* **Provider filtering** — the filter bar includes Claude and Codex chips, which combine cleanly with category and star filters
+* **Open Codex sessions in a tab** — clicking a Codex card opens the exact session in a new native Codex editor tab, matching Claude's behavior
+* **Continue from any card** — responding to a Codex card resumes the correct session with the Codex CLI
+* **Reliable Codex resume** — Claudine finds the Codex executable bundled with Cursor or VS Code, even when `codex` is not on the terminal PATH
+
 ## Version 1.1.0 (Feb 9 2026, 08:32)
 
 * **New deploy script** — `tools/deploy-to-vscmarketplace.sh` now publishes the latest `claudine-x.y.z.vsix` to the VS Code Marketplace

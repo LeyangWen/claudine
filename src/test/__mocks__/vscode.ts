@@ -40,7 +40,16 @@ export const window = {
 };
 
 export const Uri = {
-  file: (path: string) => ({ fsPath: path, scheme: 'file' }),
+  file: (path: string) => {
+    const uri = {
+      fsPath: path,
+      path,
+      scheme: 'file',
+      authority: '',
+      with: (changes: Record<string, string>) => ({ ...uri, ...changes }),
+    };
+    return uri;
+  },
   joinPath: (base: { fsPath: string }, ...segments: string[]) => ({
     fsPath: [base.fsPath, ...segments].join('/'),
     scheme: 'file'

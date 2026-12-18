@@ -137,10 +137,11 @@ export const vscode = new VSCodeAPIWrapper();
 
 // Message types (matching the extension types)
 export type ConversationCategory = 'bug' | 'improvement' | 'report' | 'task';
+export type ConversationProvider = 'claude' | 'codex';
 /** A card's star. The star button cycles none -> starred -> paused -> almost-done -> none. */
 export type StarMark = 'starred' | 'paused' | 'almost-done';
-/** A filter-bar chip: a category, or a star mark (ANDed with any categories). */
-export type CategoryFilter = ConversationCategory | StarMark;
+/** A filter-bar chip: provider, category, or star mark. Filter groups are ANDed. */
+export type CategoryFilter = ConversationProvider | ConversationCategory | StarMark;
 export type ConversationStatus = 'todo' | 'needs-input' | 'in-progress' | 'in-review' | 'parked' | 'done' | 'cancelled' | 'archived';
 
 export interface Agent {
@@ -159,6 +160,7 @@ export interface SidechainStep {
 
 export interface Conversation {
   id: string;
+  provider?: ConversationProvider;
   title: string;
   description: string;
   category: ConversationCategory;

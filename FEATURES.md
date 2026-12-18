@@ -1,5 +1,16 @@
 # Features
 
+## Codex Session Support
+
+- [x] Discover and parse local Codex sessions alongside Claude Code sessions
+- [x] Preserve provider identity throughout board state and webview messages
+- [x] Give Claude and Codex cards distinct outline colors in every card layout
+- [x] Add Claude and Codex provider chips to the filter tool
+- [x] Reopen and continue Codex sessions with `codex resume`
+- [x] Cover completed, active, interrupted, and empty Codex transcripts with tests
+- [x] Open Codex cards in a new Codex editor tab instead of a terminal
+- [x] Soften provider outlines with lighter colors and a thinner stroke
+
 ## Rate Limit Detection & Auto-Restart
 
 - [x] Detect "You've hit your limit" messages in Claude Code assistant output
